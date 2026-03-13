@@ -30,13 +30,51 @@ const Chat = () => {
     { code: 'bn', name: 'Bengali (বাংলা)' },
     { code: 'gu', name: 'Gujarati (ગુજરાતી)' },
     { code: 'mr', name: 'Marathi (मराठी)' },
+    { code: 'pa', name: 'Punjabi (ਪੰਜਾਬੀ)' },
+    { code: 'ur', name: 'Urdu (اردو)' },
+    { code: 'ne', name: 'Nepali (नेपाली)' },
     { code: 'es', name: 'Spanish (Español)' },
     { code: 'fr', name: 'French (Français)' },
     { code: 'de', name: 'German (Deutsch)' },
+    { code: 'it', name: 'Italian (Italiano)' },
+    { code: 'pt', name: 'Portuguese (Português)' },
+    { code: 'ru', name: 'Russian (Русский)' },
     { code: 'zh', name: 'Chinese (中文)' },
     { code: 'ar', name: 'Arabic (العربية)' },
     { code: 'ja', name: 'Japanese (日本語)' },
     { code: 'ko', name: 'Korean (한국어)' },
+    { code: 'tr', name: 'Turkish (Türkçe)' },
+    { code: 'pl', name: 'Polish (Polski)' },
+    { code: 'nl', name: 'Dutch (Nederlands)' },
+    { code: 'sv', name: 'Swedish (Svenska)' },
+    { code: 'da', name: 'Danish (Dansk)' },
+    { code: 'no', name: 'Norwegian (Norsk)' },
+    { code: 'fi', name: 'Finnish (Suomi)' },
+    { code: 'th', name: 'Thai (ไทย)' },
+    { code: 'vi', name: 'Vietnamese (Tiếng Việt)' },
+    { code: 'id', name: 'Indonesian (Bahasa Indonesia)' },
+    { code: 'ms', name: 'Malay (Bahasa Melayu)' },
+    { code: 'fil', name: 'Filipino (Filipino)' },
+    { code: 'uk', name: 'Ukrainian (Українська)' },
+    { code: 'cs', name: 'Czech (Čeština)' },
+    { code: 'el', name: 'Greek (Ελληνικά)' },
+    { code: 'he', name: 'Hebrew (עברית)' },
+    { code: 'ro', name: 'Romanian (Română)' },
+    { code: 'hu', name: 'Hungarian (Magyar)' },
+    { code: 'sk', name: 'Slovak (Slovenčina)' },
+    { code: 'bg', name: 'Bulgarian (Български)' },
+    { code: 'hr', name: 'Croatian (Hrvatski)' },
+    { code: 'sr', name: 'Serbian (Српски)' },
+    { code: 'sl', name: 'Slovenian (Slovenščina)' },
+    { code: 'lt', name: 'Lithuanian (Lietuvių)' },
+    { code: 'lv', name: 'Latvian (Latviešu)' },
+    { code: 'et', name: 'Estonian (Eesti)' },
+    { code: 'sw', name: 'Swahili (Kiswahili)' },
+    { code: 'af', name: 'Afrikaans' },
+    { code: 'am', name: 'Amharic (አማርኛ)' },
+    { code: 'my', name: 'Myanmar (မြန်မာ)' },
+    { code: 'km', name: 'Khmer (ខ្មែរ)' },
+    { code: 'lo', name: 'Lao (ລາວ)' },
   ];
 
   // Format timestamp to show date in a readable format
@@ -175,7 +213,7 @@ Call: +91-22-6693-5000`,
       text = removeEmojis(text); // Remove emojis first
       
       if (selectedLanguage !== 'en') {
-        text = await translateText(text, selectedLanguage);
+        text = await translateText(text, selectedLanguage, 'en');
       }
       
       const message = { ...welcomeMessage, text, originalText: removeEmojis(originalText) };
@@ -208,7 +246,7 @@ Call: +91-22-6693-5000`,
             if (msg.type === 'bot' && msg.originalText) {
               let translatedText = msg.originalText;
               if (selectedLanguage !== 'en') {
-                translatedText = await translateText(msg.originalText, selectedLanguage);
+                translatedText = await translateText(msg.originalText, selectedLanguage, 'en');
               }
               return { ...msg, text: translatedText };
             }
@@ -252,18 +290,33 @@ Call: +91-22-6693-5000`,
       .trim();
   };
 
-  const translateText = async (text, targetLang) => {
-    if (targetLang === 'en' || !text) return text;
+  const normalizeLangCode = (lang) => {
+    if (!lang) return 'auto';
+    return lang.toLowerCase().split('-')[0];
+  };
+
+  const translateText = async (text, targetLang, sourceLang = 'auto') => {
+    if (!text || !targetLang) return text;
+
+    const normalizedSource = normalizeLangCode(sourceLang);
+    const normalizedTarget = normalizeLangCode(targetLang);
+
+    if (normalizedSource !== 'auto' && normalizedSource === normalizedTarget) return text;
     
     try {
-      console.log('🌐 Translation Request:', { text: text.substring(0, 50) + '...', targetLang });
+      console.log('🌐 Translation Request:', {
+        text: text.substring(0, 50) + '...',
+        sourceLang: normalizedSource,
+        targetLang: normalizedTarget
+      });
+
       const response = await fetch(`${API_BASE_URL}/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: text,
-          source_language: 'en',
-          target_language: targetLang
+          source_language: normalizedSource,
+          target_language: normalizedTarget
         })
       });
 
@@ -282,6 +335,37 @@ Call: +91-22-6693-5000`,
       console.error('❌ Translation error:', error);
       return text;
     }
+  };
+
+  const buildEnglishIntentInput = async (text, languageHint = 'auto') => {
+    if (!text?.trim()) return text;
+
+    const normalizedHint = normalizeLangCode(languageHint);
+    const inputNormalized = text.trim().toLowerCase();
+    const isLikelyEnglish = (value) => {
+      if (!value?.trim()) return false;
+      const v = value.trim();
+      const latinChars = (v.match(/[a-z]/gi) || []).length;
+      const nonLatinChars = (v.match(/[^\x00-\x7F]/g) || []).length;
+      return latinChars > 0 && latinChars >= nonLatinChars;
+    };
+
+    // Prioritize the user's selected/detected language for intent conversion.
+    if (normalizedHint !== 'auto' && normalizedHint !== 'en') {
+      const fromHint = await translateText(text, 'en', normalizedHint);
+      const hintNormalized = (fromHint || '').trim().toLowerCase();
+      if (hintNormalized && (hintNormalized !== inputNormalized || isLikelyEnglish(fromHint))) {
+        return fromHint;
+      }
+    }
+
+    const fromAuto = await translateText(text, 'en', 'auto');
+    const autoNormalized = (fromAuto || '').trim().toLowerCase();
+    if (autoNormalized && (autoNormalized !== inputNormalized || isLikelyEnglish(fromAuto))) {
+      return fromAuto;
+    }
+
+    return text;
   };
 
   const speakText = async (text, language = 'en') => {
@@ -565,7 +649,8 @@ Call: +91-22-6693-5000`,
           setInputText('');
 
           setTimeout(async () => {
-            let botResponse = generateBotResponse(data.recognized_text);
+            const botInput = await buildEnglishIntentInput(data.recognized_text, data.language || selectedLanguage);
+            let botResponse = generateBotResponse(botInput, data.recognized_text);
             
             // Remove emojis from response
             const originalText = removeEmojis(botResponse);
@@ -573,7 +658,7 @@ Call: +91-22-6693-5000`,
             
             // Translate if language is not English
             if (selectedLanguage !== 'en') {
-              translatedText = await translateText(originalText, selectedLanguage);
+              translatedText = await translateText(originalText, selectedLanguage, 'en');
             }
             
             const botMessage = {
@@ -629,7 +714,8 @@ Call: +91-22-6693-5000`,
     setIsLoading(true);
 
     setTimeout(async () => {
-      let botResponse = generateBotResponse(userInput);
+      const botInput = await buildEnglishIntentInput(userInput, selectedLanguage);
+      let botResponse = generateBotResponse(botInput, userInput);
       
       // Remove emojis from response
       const originalText = removeEmojis(botResponse);
@@ -637,7 +723,7 @@ Call: +91-22-6693-5000`,
       
       // Translate if language is not English
       if (selectedLanguage !== 'en') {
-        translatedText = await translateText(originalText, selectedLanguage);
+        translatedText = await translateText(originalText, selectedLanguage, 'en');
       }
       
       const botMessage = {
@@ -661,23 +747,115 @@ Call: +91-22-6693-5000`,
     }, 800);
   };
 
-  const generateBotResponse = (userInput) => {
-    const input = userInput.toLowerCase();
+  const generateBotResponse = (userInput, rawInput = '') => {
+    const normalizedInput = (userInput || '').toLowerCase();
+    const originalInput = (rawInput || '').toLowerCase();
+    // Match intents on both translated text and original text for resilience.
+    const intentSpace = `${normalizedInput} ${originalInput}`;
+    const input = intentSpace;
+    const includesAny = (keywords) => keywords.some((keyword) => intentSpace.includes(keyword));
+    const detectRoomType = (text) => {
+      const value = (text || '').toLowerCase();
+
+      const roomTypeKeywords = {
+        '1': ['1', 'standard', 'basic', 'normal room', 'classic room', 'ஸ்டாண்டர்ட்', 'స్టాండర్డ్'],
+        '2': ['2', 'deluxe', 'premium room', 'superior room', 'டீலக்ஸ்', 'డీలక్స్'],
+        '3': ['3', 'executive', 'exec suite', 'business suite', 'எக்ஸிக்யூட்டிவ்', 'ఎగ్జిక్యూటివ్'],
+        '4': ['4', 'presidential', 'president suite', 'luxury suite', 'royal suite', 'பிரசிடென்ஷியல்', 'ప్రెసిడెన్షియల్']
+      };
+
+      for (const roomType of Object.keys(roomTypeKeywords)) {
+        if (roomTypeKeywords[roomType].some((keyword) => value.includes(keyword))) {
+          return roomType;
+        }
+      }
+
+      // Fallback: detect from translated + original input combined.
+      const merged = `${normalizedInput} ${originalInput}`;
+      for (const roomType of Object.keys(roomTypeKeywords)) {
+        if (roomTypeKeywords[roomType].some((keyword) => merged.includes(keyword))) {
+          return roomType;
+        }
+      }
+
+      return null;
+    };
+
+    const roomTypes = {
+      '1': { name: 'Standard Room', price: 4500 },
+      '2': { name: 'Deluxe Room', price: 7500 },
+      '3': { name: 'Executive Suite', price: 12000 },
+      '4': { name: 'Presidential Suite', price: 25000 }
+    };
+
+    const parseGuestCount = (text) => {
+      const value = (text || '').toLowerCase().trim();
+      if (!value) return null;
+
+      const numberMatch = value.match(/(\d+)/);
+      if (numberMatch) {
+        const parsed = parseInt(numberMatch[1], 10);
+        return Number.isNaN(parsed) ? null : parsed;
+      }
+
+      const numberWords = {
+        1: ['one', 'single', 'एक', 'एकजण', 'ஒன்று', 'ஒరుగు', 'ఒకరు', 'ఒక్కరు', 'ఒక'],
+        2: ['two', 'couple', 'दो', 'இரண்டு', 'రెండు', 'ఇద్దరు'],
+        3: ['three', 'तीन', 'மூன்று', 'మూడు', 'ముగ్గురు'],
+        4: ['four', 'चार', 'நான்கு', 'నాలుగు', 'నలుగురు'],
+        5: ['five', 'पांच', 'ஐந்து', 'ఐదు', 'అయిదు'],
+        6: ['six', 'छह', 'ஆறு', 'ఆరు']
+      };
+
+      for (const [count, words] of Object.entries(numberWords)) {
+        if (words.some((word) => value.includes(word))) {
+          return parseInt(count, 10);
+        }
+      }
+
+      return null;
+    };
+
+    const bookingIntent = includesAny([
+      'room booking', 'book room', 'book a room', 'room reservation',
+      'reserve room', 'hotel booking', 'book hotel', 'reservation',
+      'बुकिंग', 'बुक', 'आरक्षण', 'कमरा', 'रूम', 'kamra booking', 'room buking',
+      'அறை முன்பதிவு', 'அறை பதிவு', 'ரூம் புக்கிங்', 'ரூம் புக்', 'முன்பதிவு',
+      'గది బుకింగ్', 'గది బుక్', 'రూమ్ బుకింగ్', 'రూమ్ బుక్', 'రిజర్వేషన్', 'బుకింగ్',
+      'గది రిజర్వేషన్', 'రూమ్ రిజర్వేషన్', 'హోటల్ బుకింగ్'
+    ]);
+    const availabilityIntent = includesAny([
+      'availability', 'check availability', 'available room', 'rooms available',
+      'room availability', 'empty room', 'खाली कमरा', 'उपलब्ध', 'availability check',
+      'காலி அறை', 'அறை கிடைக்குமா', 'கிடைக்கும்', 'கிடைக்கிறதா',
+      'ఖాళీ గది', 'గది దొరుకుతుందా', 'అందుబాటులో', 'లభ్యత', 'గది లభ్యత'
+    ]);
+    const restaurantIntent = includesAny([
+      'restaurant', 'dining', 'food', 'table booking', 'dinner', 'lunch', 'breakfast',
+      'रेस्टोरेंट', 'खाना', 'भोजन', 'meal', 'table reserve'
+    ]);
+    const eventIntent = includesAny([
+      'event', 'banquet', 'wedding', 'meeting', 'party hall', 'conference',
+      'इवेंट', 'शादी', 'बैन्क्वेट', 'function hall', 'hall booking'
+    ]);
+    const facilitiesIntent = includesAny([
+      'facilities', 'amenities', 'services', 'gym', 'pool', 'spa',
+      'सुविधा', 'फैसिलिटी', 'service', 'hotel service',
+      'హోటల్ సౌకర్యాలు', 'సౌకర్యాలు', 'ఫెసిలిటీస్',
+      'ஹோட்டல் வசதிகள்', 'வசதிகள்'
+    ]);
+    const supportIntent = includesAny([
+      'support', 'contact', 'help', 'call', 'customer care',
+      'संपर्क', 'मदद', 'हेल्प', 'फोन', 'number',
+      'உதவி', 'தொடர்பு', 'கால்',
+      'సహాయం', 'సంప్రదించండి', 'కాల్', 'మద్దతు', 'సపోర్ట్'
+    ]);
+    const confirmIntent = includesAny(['confirm', 'yes', 'proceed', 'book', 'ok', 'done', 'हाँ', 'हां', 'कन्फर्म', 'करो', 'சரி', 'ஆம்', 'ஒப்புதல்', 'అవును', 'సరే', 'కన్ఫర్మ్']);
+    const cancelIntent = includesAny(['cancel', 'no', 'stop', 'back', 'नहीं', 'मत', 'रद्द', 'ரத்து', 'வேண்டாம்', 'இல்லை', 'రద్దు', 'వద్దు', 'కాదు']);
 
     // Handle conversational booking flow
     if (bookingState === 'ASKING_ROOM_TYPE') {
-      const roomTypes = {
-        '1': { name: 'Standard Room', price: 4500 },
-        '2': { name: 'Deluxe Room', price: 7500 },
-        '3': { name: 'Executive Suite', price: 12000 },
-        '4': { name: 'Presidential Suite', price: 25000 }
-      };
-      
-      let selectedRoom = null;
-      if (input.includes('1') || input.includes('standard')) selectedRoom = '1';
-      else if (input.includes('2') || input.includes('deluxe')) selectedRoom = '2';
-      else if (input.includes('3') || input.includes('executive')) selectedRoom = '3';
-      else if (input.includes('4') || input.includes('presidential')) selectedRoom = '4';
+      const selectedRoom = detectRoomType(intentSpace);
       
       if (selectedRoom && roomTypes[selectedRoom]) {
         setBookingData({ ...bookingData, roomType: selectedRoom, roomName: roomTypes[selectedRoom].name, roomPrice: roomTypes[selectedRoom].price });
@@ -685,6 +863,19 @@ Call: +91-22-6693-5000`,
         return `✅ Great! You selected ${roomTypes[selectedRoom].name} - ₹${roomTypes[selectedRoom].price}/night\n\n📅 When would you like to CHECK-IN?\n\nYou can say:\n• "15 March 2026"\n• "15/03/2026"\n• "March 15 2026"`;
       }
       return '❌ Invalid selection. Please choose:\n1 - Standard Room\n2 - Deluxe Room\n3 - Executive Suite\n4 - Presidential Suite';
+    }
+
+    // User can directly type room name from any language flow after translation (e.g., "deluxe room")
+    // and skip the "Which room type?" step.
+    const directRoomChoice = detectRoomType(intentSpace);
+    if (bookingState === 'IDLE' && directRoomChoice && roomTypes[directRoomChoice]) {
+      setBookingData({
+        roomType: directRoomChoice,
+        roomName: roomTypes[directRoomChoice].name,
+        roomPrice: roomTypes[directRoomChoice].price
+      });
+      setBookingState('ASKING_CHECKIN');
+      return `✅ Great choice! ${roomTypes[directRoomChoice].name} selected - ₹${roomTypes[directRoomChoice].price}/night\n\n📅 Please share your CHECK-IN date.\n\nYou can say:\n• "15 March 2026"\n• "15/03/2026"\n• "March 15 2026"`;
     }
     
     if (bookingState === 'ASKING_CHECKIN') {
@@ -708,35 +899,32 @@ Call: +91-22-6693-5000`,
     }
     
     if (bookingState === 'ASKING_PERSONS') {
-      const numMatch = userInput.match(/(\d+)/);
-      if (numMatch) {
-        const persons = parseInt(numMatch[1]);
-        if (persons >= 1 && persons <= 6) {
-          const updatedData = { ...bookingData, persons };
-          setBookingData(updatedData);
-          
-          // Calculate nights and total
-          const checkinParts = updatedData.checkin.split('/');
-          const checkoutParts = updatedData.checkout.split('/');
-          const checkinDate = new Date(checkinParts[2], checkinParts[1] - 1, checkinParts[0]);
-          const checkoutDate = new Date(checkoutParts[2], checkoutParts[1] - 1, checkoutParts[0]);
-          const nights = Math.ceil((checkoutDate - checkinDate) / (1000 * 60 * 60 * 24));
-          const subtotal = updatedData.roomPrice * nights;
-          const gst = Math.round(subtotal * 0.18);
-          const total = subtotal + gst;
-          
-          setBookingState('SHOWING_ROOMS');
-          return `✅ Perfect! Here's your booking summary:\n\n🏨 BOOKING DETAILS\n━━━━━━━━━━━━━━━━━━━━\n🛏️ Room: ${updatedData.roomName}\n👥 Guests: ${persons}\n📅 Check-in: ${updatedData.checkin}\n📅 Check-out: ${updatedData.checkout}\n🌙 Nights: ${nights}\n\n💰 PRICE BREAKDOWN\n━━━━━━━━━━━━━━━━━━━━\n₹${updatedData.roomPrice} × ${nights} nights = ₹${subtotal}\nGST (18%) = ₹${gst}\n━━━━━━━━━━━━━━━━━━━━\n✨ TOTAL: ₹${total}\n\n✅ This room is AVAILABLE!\n\n💬 Reply "CONFIRM" to proceed with booking\n❌ Reply "CANCEL" to start over`;
-        }
+      const persons = parseGuestCount(intentSpace);
+      if (persons && persons >= 1 && persons <= 6) {
+        const updatedData = { ...bookingData, persons };
+        setBookingData(updatedData);
+        
+        // Calculate nights and total
+        const checkinParts = updatedData.checkin.split('/');
+        const checkoutParts = updatedData.checkout.split('/');
+        const checkinDate = new Date(checkinParts[2], checkinParts[1] - 1, checkinParts[0]);
+        const checkoutDate = new Date(checkoutParts[2], checkoutParts[1] - 1, checkoutParts[0]);
+        const nights = Math.ceil((checkoutDate - checkinDate) / (1000 * 60 * 60 * 24));
+        const subtotal = updatedData.roomPrice * nights;
+        const gst = Math.round(subtotal * 0.18);
+        const total = subtotal + gst;
+        
+        setBookingState('SHOWING_ROOMS');
+        return `✅ Perfect! Here's your booking summary:\n\n🏨 BOOKING DETAILS\n━━━━━━━━━━━━━━━━━━━━\n🛏️ Room: ${updatedData.roomName}\n👥 Guests: ${persons}\n📅 Check-in: ${updatedData.checkin}\n📅 Check-out: ${updatedData.checkout}\n🌙 Nights: ${nights}\n\n💰 PRICE BREAKDOWN\n━━━━━━━━━━━━━━━━━━━━\n₹${updatedData.roomPrice} × ${nights} nights = ₹${subtotal}\nGST (18%) = ₹${gst}\n━━━━━━━━━━━━━━━━━━━━\n✨ TOTAL: ₹${total}\n\n✅ This room is AVAILABLE!\n\n💬 Reply "CONFIRM" to proceed with booking\n❌ Reply "CANCEL" to start over`;
       }
       return '❌ Please enter a valid number of guests (1-6)\nExample: 2';
     }
     
     if (bookingState === 'SHOWING_ROOMS') {
-      if (input.includes('confirm') || input.includes('yes') || input.includes('proceed') || input.includes('book')) {
+      if (confirmIntent) {
         setBookingState('ASKING_PERSONAL_DETAILS');
         return `✅ Excellent! Let's complete your booking.\n\n📝 Please provide your details:\n\n1️⃣ Full Name:\n2️⃣ Mobile Number:\n3️⃣ Email Address:\n\nYou can type all details together or one by one.\n\nExample:\nJohn Doe\n+91-9876543210\njohn@example.com`;
-      } else if (input.includes('cancel') || input.includes('no')) {
+      } else if (cancelIntent) {
         setBookingState('IDLE');
         setBookingData({});
         return `❌ Booking cancelled.\n\n🏨 Would you like to:\n1️⃣ Start a new booking\n2️⃣ Check room availability\n3️⃣ Contact support\n\nHow can I help you?`;
@@ -758,36 +946,36 @@ Call: +91-22-6693-5000`,
     }
 
     // Initial triggers for booking flow
-    if (input.includes('1') || input.includes('room booking') || input.includes('book room') || input.includes('book a room')) {
+    if (input.includes('1') || bookingIntent) {
       setBookingState('ASKING_ROOM_TYPE');
       setBookingData({});
       return '🏨 ROOM BOOKING - SAHARA STAR INTERNATIONAL\n\n📋 Available Room Types:\n\n1️⃣ Standard Room - ₹4,500/night\n   • Queen Bed • City View • 250 sq ft\n   • WiFi • TV • Mini Bar\n\n2️⃣ Deluxe Room - ₹7,500/night\n   • King Bed • Garden View • 350 sq ft\n   • Premium Amenities • Balcony\n\n3️⃣ Executive Suite - ₹12,000/night\n   • Separate Living Area • 550 sq ft\n   • Premium Services • Butler Service\n\n4️⃣ Presidential Suite - ₹25,000/night\n   • 2 Bedrooms • 1200 sq ft • Panoramic View\n   • Private Lounge • Personal Chef\n\n💬 Which room would you like? (Reply with number 1-4)';
     }
     
     // Check Availability
-    if (input.includes('2') || input.includes('availability') || input.includes('check availability')) {
+    if (input.includes('2') || availabilityIntent) {
       setBookingState('ASKING_ROOM_TYPE');
       setBookingData({});
       return '✅ ROOM AVAILABILITY CHECK\n\n📅 Let me check availability for you!\n\n📋 Which room type interests you?\n\n1️⃣ Standard Room - ₹4,500/night\n2️⃣ Deluxe Room - ₹7,500/night\n3️⃣ Executive Suite - ₹12,000/night\n4️⃣ Presidential Suite - ₹25,000/night\n\n💬 Please select room type (1-4):';
     }
     
     // Restaurant Booking
-    if (input.includes('3') || input.includes('restaurant') || input.includes('dining') || input.includes('food')) {
+    if (input.includes('3') || restaurantIntent) {
       return '🍽️ RESTAURANT RESERVATIONS\n\n1️⃣ The Grand Pavilion 🌍\n   • Multi-Cuisine • 7 AM - 11 PM\n   • ₹1,200 per person (Buffet)\n   • ₹800 (À la carte average)\n\n2️⃣ Spice Garden 🌶️\n   • Authentic Indian • 12 PM - 11 PM\n   • ₹900 per person\n   • Specialties: Biryani, Tandoor\n\n3️⃣ Ocean Breeze 🦞\n   • Fresh Seafood • 6 PM - 11 PM\n   • ₹1,500 per person\n   • Live grill counter\n\n4️⃣ Sky Lounge ☁️\n   • Rooftop Bar & Grill • 5 PM - 1 AM\n   • ₹2,000 per person (with drinks)\n   • Live music on weekends\n\n📞 Reserve: +91-22-6693-5050\n💬 Reply with restaurant number & date/time';
     }
     
     // Event Booking
-    if (input.includes('4') || input.includes('event') || input.includes('banquet') || input.includes('wedding') || input.includes('meeting')) {
+    if (input.includes('4') || eventIntent) {
       return '🎉 EVENT & BANQUET BOOKING\n\n1️⃣ Grand Ballroom\n   • Capacity: 500 guests\n   • Rate: ₹2,50,000 (full day)\n   • Perfect for: Weddings, Conferences\n   • AC, Stage, Audio/Video included\n\n2️⃣ Crystal Hall\n   • Capacity: 200 guests\n   • Rate: ₹1,20,000 (full day)\n   • Perfect for: Receptions, Parties\n\n3️⃣ Garden Terrace\n   • Capacity: 150 guests\n   • Rate: ₹80,000 (evening)\n   • Outdoor venue with lights\n\n4️⃣ Meeting Rooms (4 available)\n   • Capacity: 20-50 each\n   • Rate: ₹15,000 - ₹35,000/day\n   • Projector, WiFi, Refreshments\n\n🎭 Additional Services:\n   • Decoration: ₹50,000+\n   • Catering: ₹800-1,500/person\n   • DJ/Band: ₹40,000+\n\n📧 Email: events@saharastar.com\n📞 Phone: +91-22-6693-5100';
     }
     
     // Facilities
-    if (input.includes('5') || input.includes('facilities') || input.includes('amenities') || input.includes('services')) {
+    if (input.includes('5') || facilitiesIntent) {
       return '🏊 HOTEL FACILITIES & AMENITIES\n\n🏊‍♂️ Swimming Pool\n   • Olympic size (50m)\n   • Open: 6 AM - 9 PM\n   • Pool bar available\n   • Guest: Free | Non-guest: ₹500\n\n💪 Fitness Center\n   • 24/7 Access\n   • Modern Equipment\n   • Personal Trainer: ₹1,000/session\n\n🧖‍♀️ Sahara Spa & Wellness\n   • Massage: ₹2,500 - ₹5,000\n   • Facials: ₹1,800 - ₹3,500\n   • Couples Package: ₹8,000\n   • Open: 10 AM - 9 PM\n\n🅿️ Parking\n   • Complimentary Valet\n   • 200+ Car Capacity\n\n📶 High-Speed WiFi\n   • Free in all areas\n   • 100 Mbps\n\n🍽️ 24/7 Room Service\n\n🚖 Airport Transfers\n   • Sedan: ₹1,200\n   • SUV: ₹2,000\n\n🏪 Gift Shop, ATM, Currency Exchange\n\n📞 Concierge: +91-22-6693-5200';
     }
     
     // Contact Support
-    if (input.includes('6') || input.includes('support') || input.includes('contact') || input.includes('help') || input.includes('call')) {
+    if (input.includes('6') || supportIntent) {
       return '📞 CONTACT SAHARA STAR INTERNATIONAL\n\n☎️ Main Reception\n   +91-22-6693-5000\n\n📧 Email Addresses:\n   • General: info@saharastar.com\n   • Bookings: reservations@saharastar.com\n   • Events: events@saharastar.com\n   • Support: support@saharastar.com\n\n📍 Address:\n   Sahara Star International Hotel\n   Western Express Highway\n   Vile Parle East, Mumbai - 400099\n   Maharashtra, India\n\n🌐 Website: www.saharastar.com\n\n⏰ Front Desk: 24/7 Available\n💬 Live Chat: Available Now\n\n🚗 How to Reach:\n   • 10 mins from Mumbai Airport\n   • 5 mins from Vile Parle Station\n   • Free Pickup Available\n\nHow else can I assist you?';
     }
 
